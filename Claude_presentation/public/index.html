@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mastering Claude Code</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
+
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg-primary: #0a0e17;
+    --bg-secondary: #111827;
+    --bg-card: #1a2235;
+    --bg-code: #0d1117;
+    --border: #2a3a52;
+    --text-primary: #e2e8f0;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --accent-orange: #f97316;
+    --accent-cyan: #22d3ee;
+    --accent-green: #34d399;
+    --accent-purple: #a78bfa;
+    --accent-pink: #f472b6;
+    --accent-yellow: #fbbf24;
+    --accent-blue: #60a5fa;
+    --accent-red: #f87171;
+    --glow-orange: rgba(249, 115, 22, 0.15);
+    --glow-cyan: rgba(34, 211, 238, 0.12);
+  }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── Presentation container ── */
+  .deck {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  /* ── Individual slide ── */
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 3rem 6rem 5rem;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(60px);
+    transition: opacity 0.45s ease, transform 0.45s ease, visibility 0s 0.45s;
+  }
+  .slide.active {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(0);
+    transition: opacity 0.45s ease, transform 0.45s ease, visibility 0s 0s;
+  }
+  .slide.exit-left {
+    opacity: 0;
+    transform: translateX(-60px);
+    visibility: hidden;
+  }
+
+  /* ── Background grid pattern ── */
+  .deck::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(34, 211, 238, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(34, 211, 238, 0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .slide { z-index: 1; }
+
+  /* ── Typography ── */
+  .slide-number-badge {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent-cyan);
+    border: 1px solid var(--accent-cyan);
+    border-radius: 4px;
+    padding: 0.2em 0.7em;
+    margin-bottom: 1rem;
+    opacity: 0.8;
+  }
+
+  h1 {
+    font-family: 'Inter', sans-serif;
+    font-size: clamp(2rem, 4.5vw, 3.4rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    margin-bottom: 0.6rem;
+  }
+
+  h2 {
+    font-family: 'Inter', sans-serif;
+    font-size: clamp(1.5rem, 3vw, 2.2rem);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    margin-bottom: 1.5rem;
+  }
+
+  .subtitle {
+    font-size: clamp(1rem, 1.6vw, 1.25rem);
+    color: var(--text-secondary);
+    line-height: 1.6;
+    max-width: 52ch;
+    margin-bottom: 2rem;
+  }
+
+  /* ── Content cards ── */
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1.2rem;
+    margin-top: 0.5rem;
+  }
+  .card-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .card-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.4rem 1.6rem;
+    transition: border-color 0.25s, box-shadow 0.25s;
+  }
+  .card:hover {
+    border-color: var(--accent-cyan);
+    box-shadow: 0 0 24px var(--glow-cyan);
+  }
+
+  .card-icon {
+    font-size: 1.5rem;
+    margin-bottom: 0.6rem;
+    display: block;
+  }
+
+  .card h3 {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+    color: var(--accent-cyan);
+  }
+
+  .card p, .card li {
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: var(--text-secondary);
+  }
+
+  .card ul {
+    list-style: none;
+    padding: 0;
+  }
+  .card ul li {
+    position: relative;
+    padding-left: 1.1em;
+    margin-bottom: 0.35rem;
+  }
+  .card ul li::before {
+    content: '›';
+    position: absolute;
+    left: 0;
+    color: var(--accent-orange);
+    font-weight: 700;
+  }
+
+  /* ── Bullet list (non-card) ── */
+  .bullet-list {
+    list-style: none;
+    padding: 0;
+    margin-top: 0.5rem;
+  }
+  .bullet-list li {
+    position: relative;
+    padding: 0.75rem 0 0.75rem 2rem;
+    font-size: 1rem;
+    line-height: 1.55;
+    color: var(--text-secondary);
+    border-left: 2px solid var(--border);
+    margin-left: 0.5rem;
+    transition: border-color 0.2s;
+  }
+  .bullet-list li:hover {
+    border-color: var(--accent-orange);
+  }
+  .bullet-list li::before {
+    content: '';
+    position: absolute;
+    left: -5px;
+    top: 1.1rem;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-orange);
+  }
+  .bullet-list li strong {
+    color: var(--text-primary);
+  }
+
+  /* ── Inline code ── */
+  code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82em;
+    background: var(--bg-code);
+    color: var(--accent-green);
+    padding: 0.15em 0.5em;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  /* ── Code block ── */
+  .code-block {
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.1rem 1.4rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    line-height: 1.65;
+    overflow-x: auto;
+    margin: 0.8rem 0;
+    position: relative;
+  }
+  .code-block .prompt { color: var(--accent-green); }
+  .code-block .flag { color: var(--accent-yellow); }
+  .code-block .string { color: var(--accent-orange); }
+  .code-block .comment { color: var(--text-muted); font-style: italic; }
+  .code-block .cmd { color: var(--accent-cyan); }
+  .code-block .pipe { color: var(--accent-purple); }
+  .code-block .dim { color: var(--text-muted); }
+
+  /* ── Tag / badge ── */
+  .tag {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.15em 0.55em;
+    border-radius: 4px;
+    margin-right: 0.4rem;
+    vertical-align: middle;
+  }
+  .tag-orange { background: rgba(249,115,22,0.15); color: var(--accent-orange); }
+  .tag-cyan   { background: rgba(34,211,238,0.12); color: var(--accent-cyan); }
+  .tag-green  { background: rgba(52,211,153,0.15); color: var(--accent-green); }
+  .tag-purple { background: rgba(167,139,250,0.15); color: var(--accent-purple); }
+  .tag-pink   { background: rgba(244,114,182,0.15); color: var(--accent-pink); }
+  .tag-yellow { background: rgba(251,191,36,0.15); color: var(--accent-yellow); }
+  .tag-blue   { background: rgba(96,165,250,0.15); color: var(--accent-blue); }
+
+  /* ── Phase labels ── */
+  .phase {
+    display: flex;
+    align-items: flex-start;
+    gap: 1.2rem;
+    margin-bottom: 1rem;
+    padding: 1rem 1.4rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .phase-label {
+    flex-shrink: 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.3em 0.7em;
+    border-radius: 6px;
+    margin-top: 0.1rem;
+  }
+  .phase-content h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 0.3rem;
+  }
+  .phase-content p {
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+
+  /* ── Hierarchy diagram ── */
+  .hierarchy {
+    display: flex;
+    gap: 1rem;
+    align-items: stretch;
+    margin-top: 0.5rem;
+  }
+  .hierarchy-item {
+    flex: 1;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.2rem 1.4rem;
+    position: relative;
+  }
+  .hierarchy-item h3 {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 0.4rem;
+  }
+  .hierarchy-item p {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+  .hierarchy-arrow {
+    display: flex;
+    align-items: center;
+    color: var(--text-muted);
+    font-size: 1.4rem;
+    flex-shrink: 0;
+  }
+
+  /* ── Title slide specifics ── */
+  .title-slide {
+    align-items: center;
+    text-align: center;
+  }
+  .title-slide h1 {
+    font-size: clamp(2.6rem, 5.5vw, 4.2rem);
+    background: linear-gradient(135deg, var(--accent-orange), var(--accent-cyan));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 1rem;
+  }
+  .title-slide .subtitle {
+    max-width: 60ch;
+    font-size: clamp(1.05rem, 1.6vw, 1.3rem);
+    margin: 0 auto 2.5rem;
+  }
+  .title-meta {
+    display: flex;
+    gap: 1.5rem;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .title-meta span {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    padding: 0.4em 1em;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+
+  /* ── Navigation ── */
+  .nav-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 56px;
+    background: rgba(10, 14, 23, 0.92);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2rem;
+    z-index: 100;
+  }
+
+  .nav-btn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.5em 1.4em;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+  }
+  .nav-btn:hover {
+    color: var(--text-primary);
+    border-color: var(--accent-cyan);
+    box-shadow: 0 0 16px var(--glow-cyan);
+  }
+  .nav-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+    box-shadow: none;
+    border-color: var(--border);
+  }
+  .nav-btn:disabled:hover {
+    color: var(--text-secondary);
+  }
+
+  .nav-progress {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .nav-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: all 0.3s;
+    cursor: pointer;
+  }
+  .nav-dot:hover { background: var(--text-muted); }
+  .nav-dot.active {
+    background: var(--accent-orange);
+    box-shadow: 0 0 8px rgba(249,115,22,0.4);
+    width: 24px;
+    border-radius: 4px;
+  }
+
+  .nav-counter {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    min-width: 5em;
+    text-align: center;
+  }
+
+  /* ── Accent line under h2 ── */
+  h2 .accent-line {
+    display: block;
+    width: 48px;
+    height: 3px;
+    background: var(--accent-orange);
+    border-radius: 2px;
+    margin-top: 0.6rem;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 900px) {
+    .slide { padding: 2rem 2rem 5rem; }
+    .card-grid.cols-2, .card-grid.cols-3 { grid-template-columns: 1fr; }
+    .hierarchy { flex-direction: column; }
+    .hierarchy-arrow { justify-content: center; transform: rotate(90deg); }
+  }
+
+  /* ── Animations ── */
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+  .cursor-blink::after {
+    content: '█';
+    animation: blink 1s step-end infinite;
+    color: var(--accent-orange);
+    font-size: 0.9em;
+    margin-left: 2px;
+  }
+
+  /* ── Compact bullet variant ── */
+  .compact-bullets {
+    list-style: none;
+    padding: 0;
+  }
+  .compact-bullets li {
+    padding: 0.5rem 0 0.5rem 1.5rem;
+    position: relative;
+    font-size: 0.92rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+  .compact-bullets li::before {
+    content: '▸';
+    position: absolute;
+    left: 0;
+    color: var(--accent-orange);
+    font-weight: 700;
+  }
+  .compact-bullets li strong { color: var(--text-primary); }
+  .compact-bullets li code { font-size: 0.78em; }
+
+  /* ── Reference grid (compact) ── */
+  .ref-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.8rem;
+    margin-top: 0.5rem;
+  }
+  @media (max-width: 900px) { .ref-grid { grid-template-columns: 1fr; } }
+  .ref-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.9rem 1.1rem;
+  }
+  .ref-card h4 {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+  .ref-item {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.2rem 0;
+    font-size: 0.78rem;
+    line-height: 1.4;
+  }
+  .ref-item code {
+    font-size: 0.72em;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .ref-item span {
+    color: var(--text-muted);
+    font-size: 0.76rem;
+  }
+  .ref-divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 0.4rem 0;
+  }
+
+  /* ── Section divider accent ── */
+  .section-accent {
+    color: var(--accent-orange);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+    display: block;
+  }
+</style>
+</head>
+<body>
+
+<div class="deck" id="deck">
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- SLIDE 1 — Introduction                                     -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <section class="slide title-slide active" data-slide="0">
+    <div>
+      <div class="slide-number-badge">01 / 13</div>
+      <h1>Mastering Claude Code</h1>
+      <p class="subtitle">
+        An <strong style="color:var(--accent-orange)">agentic CLI</strong> that reads your codebase, executes commands, and modifies files safely — all governed by a layered permission system.
+      </p>
+      <p class="subtitle" style="font-size:0.95rem; color:var(--text-muted); margin-bottom:2.5rem;">
+        From First Run to Team Agents
+      </p>
+      <div class="title-meta">
+        <span>CLI-native</span>
+        <span>Context-aware</span>
+        <span>Permission-gated</span>
+        <span>Team-scalable</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- SLIDE 2 — First Steps                                      -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <section class="slide" data-slide="1">
+    <div class="slide-number-badge">02 / 13</div>
+    <h2>First Steps &amp; Initialization <span class="accent-line"></span></h2>
+
+    <div class="card-grid cols-2" style="margin-top:1.5rem;">
+      <div class="card">
+        <span class="card-icon">⚡</span>
+        <h3>Starting Up</h3>
+        <p>Navigate to your project root and run:</p>
+        <div class="code-block">
+          <span class="prompt">$</span> <span class="cmd">claude</span>
+        </div>
+        <p style="margin-top:0.6rem;">Claude boots, scans the repo structure, and drops you into an interactive session ready for commands.</p>
+      </div>
+
+      <div class="card">
+        <span class="card-icon">📄</span>
+        <h3>/init</h3>
+        <p>Bootstrap the project context:</p>
+        <div class="code-block">
+          <span class="prompt">&gt;</span> <span class="cmd">/init</span>
+        </div>
+        <p style="margin-top:0.6rem;">Automatically generates a <code>CLAUDE.md</code> guide file, establishing baseline context — coding conventions, architecture notes, and project-specific instructions.</p>
+      </div>
+    </div>
+
+    <div class="code-block" style="margin-top:1.5rem; font-size: 0.82rem;">
+      <span class="comment"># Typical first-day flow</span><br>
+      <span class="prompt">$</span> <span class="cmd">cd</span> my-project/<br>
+      <span class="prompt">$</span> <span class="cmd">claude</span><br>
+      <span class="dim">╭──────────────────────────────────╮</span><br>
+      <span class="dim">│</span>  <span class="string">Claude Code</span> <span class="dim">v1.x</span>              <span class="dim">│</span><br>
+      <span class="dim">│</span>  <span class="dim">Type</span> <span class="cmd">/help</span> <span class="dim">for available commands</span> <span class="dim">│</span><br>
+      <span class="dim">╰──────────────────────────────────╯</span><br>
+      <span class="prompt">&gt;</span> <span class="cmd">/init</span><br>
+      <span class="dim">✓ Generated CLAUDE.md with project context</span>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- SLIDE 3 — Anatomy of a Good CLAUDE.md                      -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <section class="slide" data-slide="2">
+    <div class="slide-number-badge">03 / 13</div>
+    <h2>Anatomy of a Good CLAUDE.md <span class="accent-line"></span></h2>
+    <p class="subtitle" style="margin-bottom:0.8rem;">This is the first thing Claude reads. Make it count.</p>
+
+    <div class="card-grid cols-2">
+      <div class="card" style="grid-row: span 3; padding:0;">
+        <div class="code-block" style="margin:0; border:none; border-radius:12px; font-size:0.74rem; line-height:1.7; height:100%; padding:1.2rem 1.4rem;">
+          <span class="comment"># CLAUDE.md</span><br><br>
+          <span class="string">## Project Overview</span>  <span class="comment">&larr; identity</span><br>
+          <span class="dim">E-commerce platform. Next.js 14 App Router,</span><br>
+          <span class="dim">TypeScript strict, Prisma ORM, Postgres.</span><br>
+          <span class="dim">Monorepo: apps/web, apps/admin, packages/ui</span><br><br>
+          <span class="string">## Quick Start</span>  <span class="comment">&larr; runnable commands</span><br>
+          <span class="dim">- Dev server: `pnpm dev`</span><br>
+          <span class="dim">- Run tests: `pnpm test`</span><br>
+          <span class="dim">- Lint: `pnpm lint --fix`</span><br>
+          <span class="dim">- DB migrate: `pnpm prisma migrate dev`</span><br><br>
+          <span class="string">## Architecture Decisions</span>  <span class="comment">&larr; the "why"</span><br>
+          <span class="dim">- Server Actions over API routes (co-location)</span><br>
+          <span class="dim">- Zod schemas for ALL validation (shared)</span><br>
+          <span class="dim">- Feature folders, not type folders</span><br>
+          <span class="dim">- RLS policies on every Supabase table</span><br><br>
+          <span class="string">## Code Conventions</span>  <span class="comment">&larr; the "how"</span><br>
+          <span class="dim">- No `any` — use `unknown` + type guard</span><br>
+          <span class="dim">- Barrel exports via index.ts per feature</span><br>
+          <span class="dim">- React: named exports, no default exports</span><br>
+          <span class="dim">- Error handling: Result&lt;T&gt; pattern, no throw</span><br><br>
+          <span class="string">## Testing</span>  <span class="comment">&larr; expectations</span><br>
+          <span class="dim">- Vitest + Testing Library for components</span><br>
+          <span class="dim">- Every server action needs a test</span><br>
+          <span class="dim">- Mock external APIs with msw</span><br><br>
+          <span class="string">## Known Pitfalls</span>  <span class="comment">&larr; hard-won lessons</span><br>
+          <span class="dim">- Auth middleware runs on edge — no Node APIs</span><br>
+          <span class="dim">- Prisma client must import from @/lib/db</span><br>
+          <span class="dim">- The legacy /api/v1/* routes are deprecated</span>
+        </div>
+      </div>
+
+      <div class="card" style="border-color: var(--accent-cyan);">
+        <h3 style="color:var(--accent-cyan);">Project Overview &amp; Quick Start</h3>
+        <p>Ground Claude immediately: what is this project, what's the stack, and how do you run it. Without this, Claude guesses at tooling and project structure.</p>
+        <p style="margin-top:0.4rem;"><strong style="color:var(--text-primary);">Tip:</strong> Include the exact commands. Claude will run <code>pnpm test</code> instead of guessing <code>npm test</code>.</p>
+      </div>
+
+      <div class="card" style="border-color: var(--accent-orange);">
+        <h3 style="color:var(--accent-orange);">Architecture &amp; Conventions</h3>
+        <p>This is the highest-leverage section. Explain the <em>decisions</em> (why server actions over API routes?) and the <em>rules</em> (no <code>any</code>, named exports only).</p>
+        <p style="margin-top:0.4rem;"><strong style="color:var(--text-primary);">Without this:</strong> Claude defaults to generic patterns that may conflict with your codebase.</p>
+      </div>
+
+      <div class="card" style="border-color: var(--accent-yellow);">
+        <h3 style="color:var(--accent-yellow);">Known Pitfalls</h3>
+        <p>The section most teams skip — and the one with the highest ROI. Document the gotchas that have burned you before.</p>
+        <p style="margin-top:0.4rem;"><strong style="color:var(--text-primary);">Auto-memory:</strong> Claude can append learnings here as it discovers new pitfalls during sessions.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- SLIDE 4 — Core Loop, Context, Cost                         -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <section class="slide" data-slide="3">
+    <div class="slide-number-badge">04 / 13</div>
+    <h2>The Core Loop, Context &amp; Cost <span class="accent-line"></span></h2>
+
+    <div class="card-grid cols-2">
+      <div class="card">
+        <h3><span class="tag tag-purple">SWITCH</span> /model</h3>
+        <p>Shift intelligence on the fly between models:</p>
+        <ul style="margin-top:0.4rem;">
+          <li><code>Haiku</code> — fast, cheap tasks</li>
+          <li><code>Sonnet</code> — default workhorse</li>
+          <li><code>Opus</code> — complex reasoning</li>
+        </ul>
+      </div>
+
+      <div class="card" style="grid-row: span 2;">
+        <h3><span class="tag tag-cyan">INSPECT</span> /context</h3>
+        <p>Shows exactly what's loaded into Claude's working memory — files, terminal outputs, and conversational history.</p>
+        <div class="code-block" style="margin-top:0.5rem;">
+          <span class="prompt">&gt;</span> <span class="cmd">/context</span><br>
+          <span class="dim">  Files loaded: 12</span><br>
+          <span class="dim">  Tokens used:  43,218 / 200k</span>
+        </div>
+
+        <h3 style="margin-top:1rem;"><span class="tag tag-orange">RESET</span> /clean</h3>
+        <p>The most crucial command. Drops conversation history and loaded files to prevent <strong style="color:var(--text-primary)">context bloat</strong> and save tokens.</p>
+        <div class="code-block" style="margin-top:0.5rem;">
+          <span class="prompt">&gt;</span> <span class="cmd">/clean</span><br>
+          <span class="dim">  ✓ Context cleared. Fresh start.</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3><span class="tag tag-green">MONITOR</span> /cost</h3>
+        <p>Shows detailed token usage and cost statistics for the active session. Keep tabs on spend in real time.</p>
+        <div class="code-block" style="margin-top:0.5rem;">
+          <span class="prompt">&gt;</span> <span class="cmd">/cost</span><br>
+          <span class="dim">  Session: $0.42 │ 128k tokens</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- SLIDE 5 — Session Management                                -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <section class="slide" data-slide="4">
+    <div class="slide-number-badge">05 / 13</div>
+    <h2>Session Management &amp; Continuity <span class="accent-line"></span></h2>
+
+    <div style="margin-top:1rem;">
+      <div class="phase" style="border-left: 3px solid var(--accent-yellow);">
+        <span class="phase-label" style="background:rgba(251,191,36,0.15); color:var(--accent-yellow);">NAME</span>
+        <div class="phase-content">
+          <h3><code>/rename "feature-name"</code></h3>
+          <p>Give your session a memorable title instead of relying on auto-generated names. Run it inside any active session.</p>
+          <div class="code-block" style="margin-top:0.5rem;">
+            <span class="prompt">&gt;</span> <span class="cmd">/rename</span> <span class="string">"auth-refactor"</span><br>
+            <span class="dim">  ✓ Session renamed to "auth-refactor"</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="phase" style="border-left: 3px solid var(--accent-green);">
+        <span class="phase-label" style="background:rgba(52,211,153,0.15); color:var(--accent-green);">RESUME</span>
+        <div class="phase-content">
+          <h3><code>claude --continue</code> <span class="tag tag-green">-c</span></h3>
+          <p>Instantly pick up your very last session from the terminal. Perfect for when your terminal closes or you step away.</p>
+          <div class="code-block" style="margin-top:0.5rem;">
+            <span class="prompt">$</span> <span class="cmd">claude</span> <span class="flag">--continue</span><br>
+            <span class="dim">  ↻ Resuming session "auth-refactor" …</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="phase" style="border-left: 3px solid var(--accent-purple);">
+        <span class="phase-label" style="background:rgba(167,139,250,0.15); color:var(--accent-purple);">PICK</span>
+        <div class="phase-content">
+          <h3><code>claude --resume</code> <span class="tag tag-purple">-r</span></h3>
+          <p>Opens an interactive picker — use arrow keys to select any past session:</p>
+          <div class="code-block" style="margin-top:0.5rem; font-size:0.78rem;">
+            <span class="prompt">$</span> <span class="cmd">claude</span> <span class="flag">--resume</span><br><br>
+            <span class="dim">  Select a session to resume:</span><br><br>
+            <span style="color:var(--accent-purple);">❯ auth-refactor</span> <span class="dim" style="margin-left:1rem;">  2 hours ago · 43k tokens</span><br>
+            <span class="dim">  db-migration-v3</span> <span class="dim" style="margin-left:0.6rem;">  yesterday · 28k tokens</span><br>
+            <span class="dim">  fix-checkout-bug</span> <span class="dim" style="margin-left:0.35rem;">  2 days ago · 61k tokens</span><br>
+            <span class="dim">  onboarding-flow</span> <span class="dim" style="margin-left:0.5rem;">  3 days ago · 55k tokens</span><br>
+            <span class="dim">  api-rate-limiter</span> <span class="dim" style="margin-left:0.35rem;">  last week · 37k tokens</span><br><br>
+            <span class="dim">  ↑↓ navigate · ↵ select · esc cancel</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- SLIDE 6 — Plan Mode                                         -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <section class="slide" data-slide="5">
+    <div class="slide-number-badge">06 / 13</div>
+    <h2>Safe Execution with Plan Mode <span class="accent-line"></span></h2>
+    <p class="subtitle">Toggle via <code>Shift+Tab</code> or the <code>/plan</code> command. Think first, act second.</p>
+
+    <div class="card-grid cols-2" style="margin-top:0.5rem;">
+      <div style="display:flex; flex-direction:column; gap:0.8rem;">
+        <div class="phase" style="border-left: 3px solid var(--accent-cyan); margin-bottom:0;">
+          <span class="phase-label" style="background:rgba(34,211,238,0.12); color:var(--accent-cyan);">PHASE 1</span>
+          <div class="phase-content">
+            <h3>Explore <span class="tag tag-cyan">READ-ONLY</span></h3>
+            <p>Claude uses <code>Read</code>, <code>Glob</code>, and <code>Grep</code> to research the codebase and propose a plan — <strong style="color:var(--text-primary)">without mutating any files</strong>.</p>
+          </div>
+        </div>
+
+        <div class="phase" style="border-left: 3px solid var(--accent-orange); margin-bottom:0;">
+          <span class="phase-label" style="background:rgba(249,115,22,0.15); color:var(--accent-orange);">PHASE 2</span>
+          <div class="phase-content">
+            <h3>Implement <span class="tag tag-orange">WRITE-ENABLED</span></h3>
+            <p>Exit Plan Mode (<code>Shift+Tab</code>) to execute the agreed-upon plan. Files are edited, tests run, and the change lands cleanly.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="padding:0; grid-row: span 2;">
+        <div class="code-block" style="margin:0; border:none; border-radius:12px; font-size:0.68rem; line-height:1.55; height:100%; padding:1rem 1.2rem;">
+          <span class="string">Themed Piece Sets for Tic Tac Toe</span><br><br>
+          <span style="color:var(--accent-cyan);">Server Changes</span> <span class="dim">(server.js)</span><br>
+          <span class="dim">&nbsp;&nbsp;1. Add pieceTheme: "classic" to game state</span><br>
+          <span class="dim">&nbsp;&nbsp;2. Add changeTheme socket event handler:</span><br>
+          <span class="dim">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;- Validate themeId against known themes</span><br>
+          <span class="dim">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;- Update gameState.pieceTheme</span><br>
+          <span class="dim">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;- Broadcast themeChanged to room</span><br>
+          <span class="dim">&nbsp;&nbsp;3. Include pieceTheme in player-joined &amp;</span><br>
+          <span class="dim">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;game-state events</span><br><br>
+          <span style="color:var(--accent-cyan);">Web Client</span> <span class="dim">(script.js)</span><br>
+          <span class="dim">&nbsp;&nbsp;1. Add PIECE_THEMES constant array</span><br>
+          <span class="dim">&nbsp;&nbsp;2. renderBoard() — map "X"→theme.pieces[0],</span><br>
+          <span class="dim">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"O"→theme.pieces[1]</span><br>
+          <span class="dim">&nbsp;&nbsp;3. showSettings() — hide color pickers</span><br>
+          <span class="dim">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;when non-classic theme selected</span><br>
+          <span class="dim">&nbsp;&nbsp;4. Emit changeTheme on selection</span><br>
+          <span class="dim">&nbsp;&nbsp;5. Store theme in localStorage</span><br><br>
+          <span style="color:var(--accent-cyan);">HTML &amp; CSS</span><br>
+          <span class="dim">&nbsp;&nbsp;1. Add "Piece Style" &lt;select&gt; in settings</span><br>
+          <span class="dim">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;(e.g., "🐱🐶 Animals", "🔥❄️ Weather")</span><br>
+          <span class="dim">&nbsp;&nbsp;2. Style dropdown &amp; add transition for</span><br>
+          <span class="dim">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;hiding/showing color picker section</span><br><br>
+          <span class="dim">  ──────────────────────────────────</span><br>
+          <span class="dim">  4 files changed · server.js, script.js,</span><br>
+          <span class="dim">  index.html, style.css</span><br>
+          <span style="color:var(--accent-green);">  ✓ Ready to code?</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- SLIDE 7 — External Context / Debugging                     -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <section class="slide" data-slide="6">
+    <div class="slide-number-badge">07 / 13</div>
+    <h2>Injecting External Context <span class="accent-line"></span></h2>
+    <p class="subtitle" style="margin-bottom:1.2rem;">Claude thrives on <strong style="color:var(--accent-orange)">runtime data</strong>. If it can't see the error, it can't fix it. Here is how to feed it reality.</p>
+
+    <div style="display:flex; flex-direction:column; gap:1rem; margin-top:0.5rem;">
+
+      <div class="phase" style="border-left: 3px solid var(--accent-cyan); margin-bottom:0; padding: 1.2rem 1.4rem;">
+        <span class="phase-label" style="background:rgba(34,211,238,0.12); color:var(--accent-cyan);">HAR FILES</span>
+        <div class="phase-content" style="width: 100%;">
+          <h3>Network &amp; Payload Debugging</h3>
+          <p>Export a <code>.har</code> file from your browser's Network tab. Claude will read the exact request/response payloads to find formatting, timing, or sequence errors.</p>
+          <div class="code-block" style="margin-top:0.8rem; font-size: 0.8rem;">
+            <span class="prompt">&gt;</span> <span class="string">"Read </span><span class="cmd">checkout-flow.har</span><span class="string">. Why is the Stripe API rejecting this payload with a 400 error?"</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="phase" style="border-left: 3px solid var(--accent-orange); margin-bottom:0; padding: 1.2rem 1.4rem;">
+        <span class="phase-label" style="background:rgba(249,115,22,0.15); color:var(--accent-orange);">CONSOLE</span>
+        <div class="phase-content" style="width: 100%;">
+          <h3>Frontend Stack Traces</h3>
+          <p>Don't just describe the bug. Copy the raw, ugly stack trace from the Chrome console and paste it right into the prompt alongside the suspected file.</p>
+          <div class="code-block" style="margin-top:0.8rem; font-size: 0.8rem;">
+            <span class="prompt">&gt;</span> <span class="string">"I'm getting a hydration mismatch error in </span><span class="cmd">src/app/layout.tsx</span><span class="string">:<br>&nbsp;&nbsp;[PASTE RAW CONSOLE TRACE HERE]<br>&nbsp;&nbsp;Fix the component rendering order."</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="phase" style="border-left: 3px solid var(--accent-purple); margin-bottom:0; padding: 1.2rem 1.4rem;">
+        <span class="phase-label" style="background:rgba(167,139,250,0.15); color:var(--accent-purple);">PIPING</span>
+        <div class="phase-content" style="width: 100%;">
+          <h3>Server Logs &amp; Terminal Output</h3>
+          <p>For backend issues, pipe your live server logs directly into a fresh Claude session right from your terminal.</p>
+          <div class="code-block" style="margin-top:0.8rem; font-size: 0.8rem;">
+            <span class="prompt">$</span> <span class="cmd">tail</span> -n 200 /var/log/nginx/error.log <span class="pipe">|</span> \<br>
+            &nbsp;&nbsp;<span class="cmd">claude</span> <span class="string">"Analyze these logs and write a script to block the IPs causing 502s"</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- SLIDE 8 — Permissions & Security                             -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <section class="slide" data-slide="7">
+    <div class="slide-number-badge">08 / 13</div>
+    <h2>Controlling Claude: Permissions &amp; Security <span class="accent-line"></span></h2>
+    <p class="subtitle">Define exactly what Claude can execute automatically versus what requires your explicit approval.</p>
+
+    <div class="card-grid cols-2" style="margin-top:1.5rem;">
+
+      <div class="card" style="border-color: var(--accent-cyan);">
+        <span class="card-icon">🛡️</span>
+        <h3 style="color:var(--accent-cyan);">Interactive: /permissions</h3>
+        <p>The easiest way to toggle access. Run this in your session to open an interactive checklist of available tools.</p>
+        <div class="code-block" style="margin-top:0.8rem; font-size: 0.75rem;">
+          <span class="prompt">&gt;</span> <span class="cmd">/permissions</span><br>
+          <span class="dim">  Use Space to toggle Auto (A) vs Ask (?)</span><br><br>
+          <span style="color:var(--accent-green);">  [A] Read</span>   <span class="dim">— Read file contents</span><br>
+          <span style="color:var(--accent-green);">  [A] Glob</span>   <span class="dim">— Search file patterns</span><br>
+          <span style="color:var(--accent-yellow);">  [?] Write</span>  <span class="dim">— Modify files</span><br>
+          <span style="color:var(--accent-red);">  [?] Bash</span>   <span class="dim">— Execute shell commands</span>
+        </div>
+      </div>
+
+      <div class="card" style="border-color: var(--accent-orange);">
+        <span class="card-icon">📄</span>
+        <h3 style="color:var(--accent-orange);">File-Based: settings.json</h3>
+        <p>Permissions are saved in <code>.claude/settings.json</code>. You can commit this file to enforce team-wide security baselines.</p>
+        <div class="code-block" style="margin-top:0.8rem; font-size: 0.75rem;">
+          <span class="comment">// .claude/settings.json</span><br>
+          <span class="dim">{</span><br>
+          <span class="dim">&nbsp;&nbsp;</span><span class="string">"allowedTools"</span><span class="dim">: {</span><br>
+          <span class="dim">&nbsp;&nbsp;&nbsp;&nbsp;</span><span class="string">"Read"</span><span class="dim">: </span><span class="string">"auto"</span><span class="dim">,</span><br>
+          <span class="dim">&nbsp;&nbsp;&nbsp;&nbsp;</span><span class="string">"Glob"</span><span class="dim">: </span><span class="string">"auto"</span><span class="dim">,</span><br>
+          <span class="dim">&nbsp;&nbsp;&nbsp;&nbsp;</span><span class="string">"Write"</span><span class="dim">: </span><span class="string">"ask"</span><span class="dim">,</span><br>
+          <span class="dim">&nbsp;&nbsp;&nbsp;&nbsp;</span><span class="string">"Bash"</span><span class="dim">: </span><span class="string">"ask"</span><br>
+          <span class="dim">&nbsp;&nbsp;}</span><br>
+          <span class="dim">}</span>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="card" style="margin-top:1.2rem; padding: 1rem 1.4rem; background: rgba(248, 113, 113, 0.05); border-color: var(--accent-red);">
+      <h3 style="color:var(--accent-red); margin-bottom: 0.3rem;">Best Practice: The Global/Local Strategy</h3>
+      <p style="font-size: 0.85rem; color: var(--text-secondary);">
+        Set your <strong>Global</strong> config (<code>~/.claude/settings.json</code>) to strictly <span class="tag tag-red">ASK</span> for destructive tools like <code>Bash</code> and <code>Write</code> to protect your machine. Then, in trusted repositories, use a <strong>Local</strong> config (<code>.claude/settings.json</code>) to elevate <code>Write</code> and safe <code>Bash</code> commands to <span class="tag tag-green">AUTO</span> for a smoother workflow.
+      </p>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- SLIDE 9 — Skills                                            -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <section class="slide" data-slide="8">
+    <div class="slide-number-badge">09 / 13</div>
+    <h2>Scaling Up with Skills <span class="accent-line"></span></h2>
+    <p class="subtitle">Reusable, filesystem-based playbooks that teach Claude specific workflows.</p>
+
+    <div class="card-grid cols-2" style="margin-top:0.5rem;">
+      <div class="card">
+        <span class="card-icon">📦</span>
+        <h3>Implementation</h3>
+        <p>Stored as <code>SKILL.md</code> files inside the <code>.claude/skills/</code> directory:</p>
+        <div class="code-block" style="font-size:0.78rem; margin-top:0.6rem;">
+          <span class="dim">.claude/</span><br>
+          <span class="dim">  skills/</span><br>
+          <span class="dim">    ├─</span> <span class="string">frontend-design.md</span><br>
+          <span class="dim">    ├─</span> <span class="string">deploy.md</span><br>
+          <span class="dim">    ├─</span> <span class="string">db-migration.md</span><br>
+          <span class="dim">    └─</span> <span class="string">code-review.md</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="card-icon">🎯</span>
+        <h3>Use Case</h3>
+        <p>Turn complex, repetitive team workflows into standardized, one-click automated processes:</p>
+        <ul style="margin-top:0.5rem;">
+          <li>Custom <code>/frontend-design</code> — scaffold components with your design system</li>
+          <li>Custom <code>/deploy</code> — run pre-checks, build, tag, and push</li>
+          <li>Custom <code>/db-migration</code> — generate, validate, and apply schema changes</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:1.2rem; border-color: var(--accent-purple);">
+      <h3 style="color:var(--accent-purple);">Example SKILL.md</h3>
+      <div class="code-block" style="font-size:0.8rem;">
+        <span class="comment"># .claude/skills/deploy.md</span><br><br>
+        <span class="string">## Trigger</span><br>
+        <span class="dim">When the user says "/deploy" or "deploy to staging"</span><br><br>
+        <span class="string">## Steps</span><br>
+        <span class="dim">1. Run the full test suite: `npm test`</span><br>
+        <span class="dim">2. Build production bundle: `npm run build`</span><br>
+        <span class="dim">3. Tag release with semver from package.json</span><br>
+        <span class="dim">4. Push to staging branch and trigger CI pipeline</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- SLIDE 10 — Agent Teams (Experimental)                       -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <section class="slide" data-slide="9">
+    <div class="slide-number-badge">10 / 13</div>
+    <h2>Advanced Orchestration: Agent Teams <span class="accent-line"></span></h2>
+
+    <div class="card-grid cols-2" style="margin-top:1rem;">
+      <div class="card">
+        <span class="card-icon">🤖</span>
+        <h3>Subagents</h3>
+        <p>Managed via the <code>/agents</code> command. Delegate focused, isolated tasks to specialized agents:</p>
+        <ul style="margin-top:0.5rem;">
+          <li>Each subagent gets its own context window</li>
+          <li>Runs in parallel without polluting the main session</li>
+          <li>Results flow back to the parent agent</li>
+        </ul>
+        <div class="code-block" style="font-size:0.8rem; margin-top:0.6rem;">
+          <span class="prompt">&gt;</span> <span class="cmd">/agents</span><br>
+          <span class="dim">  [1] Explore agent — searching codebase</span><br>
+          <span class="dim">  [2] Test agent — running test suite</span><br>
+          <span class="dim">  [3] Security agent — scanning deps</span>
+        </div>
+      </div>
+
+      <div class="card" style="border-color: var(--accent-pink);">
+        <span class="card-icon">👥</span>
+        <h3 style="color:var(--accent-pink);">Agent Teams <span class="tag tag-pink">EXPERIMENTAL</span></h3>
+        <p>Enable with the environment variable:</p>
+        <div class="code-block" style="font-size:0.75rem; margin-top:0.5rem;">
+          <span class="prompt">$</span> <span class="flag">CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS</span>=1 \<br>
+          &nbsp;&nbsp;<span class="cmd">claude</span>
+        </div>
+        <p style="margin-top:0.6rem;">Creates a <strong style="color:var(--accent-pink)">Team Lead</strong> that spawns and coordinates multiple parallel Claude instances (teammates).</p>
+        <ul style="margin-top:0.5rem;">
+          <li>Repo-wide refactoring at scale</li>
+          <li>Parallel feature implementation</li>
+          <li>Coordinated multi-file migrations</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="phase" style="margin-top:1.2rem; border-left: 3px solid var(--accent-pink); background: rgba(244,114,182,0.04);">
+      <span class="phase-label" style="background:rgba(244,114,182,0.15); color:var(--accent-pink);">FLOW</span>
+      <div class="phase-content">
+        <p><strong style="color:var(--text-primary)">Team Lead</strong> analyzes the task → breaks it into subtasks → spawns <strong style="color:var(--accent-cyan)">Teammate</strong> agents → each works in an isolated worktree → results merge back → <strong style="color:var(--accent-green)">coordinated commit</strong>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- SLIDE 11 — Skills vs. Agents                                -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <section class="slide" data-slide="10">
+    <div class="slide-number-badge">11 / 13</div>
+    <h2>Skills vs. Agents: Which to Use? <span class="accent-line"></span></h2>
+    <p class="subtitle">Both live in your <code>.claude</code> directory, but they serve fundamentally different purposes.</p>
+
+    <div class="card-grid cols-2" style="margin-top: 0.5rem;">
+      <div class="card" style="border-color: var(--accent-orange);">
+        <span class="card-icon">📦</span>
+        <h3 style="color:var(--accent-orange); font-size: 1.1rem;">Skills: The Playbooks</h3>
+        <ul style="margin-top: 0.8rem;">
+          <li><strong>Nature:</strong> Deterministic checklists. You define the exact steps.</li>
+          <li><strong>Context:</strong> Shares your <em>current</em> session memory.</li>
+          <li><strong>Trigger:</strong> Manual (e.g., typing <code>/deploy</code>).</li>
+          <li><strong>Best for:</strong> Repetitive, predictable workflows where you don't want Claude to "think," just "do."</li>
+        </ul>
+      </div>
+
+      <div class="card" style="border-color: var(--accent-purple);">
+        <span class="card-icon">🤖</span>
+        <h3 style="color:var(--accent-purple); font-size: 1.1rem;">Agents: The Specialists</h3>
+        <ul style="margin-top: 0.8rem;">
+          <li><strong>Nature:</strong> Autonomous delegates. You define the goal.</li>
+          <li><strong>Context:</strong> Gets a <em>brand new</em>, isolated context window.</li>
+          <li><strong>Trigger:</strong> Automatic (Parent Claude delegates to it).</li>
+          <li><strong>Best for:</strong> Complex reasoning, reactive checks, or preventing context rot on large tasks.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3 style="margin-top: 1.8rem; margin-bottom: 0.8rem; font-size: 1.1rem; color: var(--text-primary);">Concrete Examples</h3>
+
+    <div class="card-grid cols-2">
+      <div class="card" style="background: rgba(249,115,22,0.03); padding: 1.2rem;">
+        <h4 style="color:var(--accent-orange); font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; margin-bottom: 0.6rem;">SKILL: /scaffold-route</h4>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.8rem;"><em>"When I run this command, execute these exact steps:"</em></p>
+        <div class="code-block" style="font-size: 0.75rem; padding: 0.8rem; margin: 0;">
+          <span class="dim">1. Create page.tsx with standard export</span><br>
+          <span class="dim">2. Create loading.tsx and error.tsx</span><br>
+          <span class="dim">3. Add new route to navigation.ts array</span><br>
+          <span class="dim">4. Run the linter on the new files</span>
+        </div>
+      </div>
+
+      <div class="card" style="background: rgba(167,139,250,0.03); padding: 1.2rem;">
+        <h4 style="color:var(--accent-purple); font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; margin-bottom: 0.6rem;">AGENT: security-auditor.md</h4>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.8rem;"><em>"Run automatically when auth or db files change:"</em></p>
+        <div class="code-block" style="font-size: 0.75rem; padding: 0.8rem; margin: 0;">
+          <span class="dim">Review the changed code for SQL injection,</span><br>
+          <span class="dim">missing RLS policies, and token leakage.</span><br>
+          <span class="dim">You have read-only access to verify the</span><br>
+          <span class="dim">DB schema using the Glob tool.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:1.5rem; padding: 1rem 1.4rem; background: rgba(52,211,153,0.04); border-color: var(--accent-green);">
+      <h3 style="color:var(--accent-green); margin-bottom: 0.3rem;">Level-Up: Team-Wide Standardization</h3>
+      <p style="font-size: 0.85rem; color: var(--text-secondary);">
+        The true power of the <code>.claude/</code> directory is that it belongs in version control. By committing your custom Skills and Agents to your repository, you instantly distribute standardized workflows—like PR reviews, DB migrations, or component scaffolding—to every developer on your team, ensuring consistent execution regardless of who runs the prompt.
+      </p>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- SLIDE 12 — Built-in Commands & Skills Reference             -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <section class="slide" data-slide="11">
+    <div class="slide-number-badge">12 / 13</div>
+    <h2>Built-in Commands &amp; Skills Reference <span class="accent-line"></span></h2>
+
+    <div class="ref-grid">
+
+      <!-- Column 1: Session & Context -->
+      <div class="ref-card">
+        <h4 style="color:var(--accent-cyan);">Session &amp; Context</h4>
+        <div class="ref-item"><code>/clear</code> <span>Wipe conversation history and start fresh</span></div>
+        <div class="ref-item"><code>/compact</code> <span>Compress context with optional focus instructions</span></div>
+        <div class="ref-item"><code>/context</code> <span>Visualize token usage as a color grid</span></div>
+        <div class="ref-item"><code>/cost</code> <span>Show token &amp; cost stats for the session</span></div>
+        <div class="ref-item"><code>/resume</code> <span>Pick or load a previous session</span></div>
+        <div class="ref-item"><code>/rename</code> <span>Give the current session a name</span></div>
+        <div class="ref-item"><code>/fork</code> <span>Branch conversation at this point</span></div>
+        <div class="ref-item"><code>/rewind</code> <span>Roll back conversation &amp; code to a checkpoint</span></div>
+        <hr class="ref-divider">
+        <h4 style="color:var(--accent-purple); margin-top:0.3rem;">Configuration</h4>
+        <div class="ref-item"><code>/config</code> <span>Open theme, model &amp; output settings</span></div>
+        <div class="ref-item"><code>/model</code> <span>Switch between Haiku / Sonnet / Opus</span></div>
+        <div class="ref-item"><code>/effort</code> <span>Set low / medium / high / max / auto effort</span></div>
+        <div class="ref-item"><code>/permissions</code> <span>View &amp; update allowed tools</span></div>
+        <div class="ref-item"><code>/theme</code> <span>Switch light / dark / colorblind / ANSI</span></div>
+      </div>
+
+      <!-- Column 2: Tools & Development -->
+      <div class="ref-card">
+        <h4 style="color:var(--accent-orange);">Tools &amp; Development</h4>
+        <div class="ref-item"><code>/init</code> <span>Generate CLAUDE.md from the codebase</span></div>
+        <div class="ref-item"><code>/plan</code> <span>Enter read-only Plan Mode</span></div>
+        <div class="ref-item"><code>/diff</code> <span>Interactive diff viewer for uncommitted changes</span></div>
+        <div class="ref-item"><code>/memory</code> <span>Edit CLAUDE.md files &amp; manage auto-memory</span></div>
+        <div class="ref-item"><code>/agents</code> <span>Manage subagent configurations</span></div>
+        <div class="ref-item"><code>/skills</code> <span>List available custom skills</span></div>
+        <div class="ref-item"><code>/hooks</code> <span>View hook configs for tool events</span></div>
+        <div class="ref-item"><code>/mcp</code> <span>Manage MCP server connections &amp; OAuth</span></div>
+        <div class="ref-item"><code>/add-dir</code> <span>Add a working directory to current session</span></div>
+        <div class="ref-item"><code>/tasks</code> <span>List &amp; manage background tasks</span></div>
+        <hr class="ref-divider">
+        <h4 style="color:var(--accent-green); margin-top:0.3rem;">Diagnostics</h4>
+        <div class="ref-item"><code>/doctor</code> <span>Verify installation &amp; connection health</span></div>
+        <div class="ref-item"><code>/status</code> <span>Show version, model &amp; account info</span></div>
+        <div class="ref-item"><code>/usage</code> <span>Plan limits &amp; rate limit status</span></div>
+        <div class="ref-item"><code>/stats</code> <span>Usage history, streaks &amp; model preferences</span></div>
+      </div>
+
+      <!-- Column 3: Built-in Skills & Integrations -->
+      <div class="ref-card">
+        <h4 style="color:var(--accent-yellow);">Built-in Skills <span class="tag tag-yellow" style="font-size:0.6rem;">PROMPT-BASED</span></h4>
+        <div class="ref-item"><code>/batch</code> <span>Parallel large-scale changes via background agents</span></div>
+        <div class="ref-item"><code>/simplify</code> <span>Review recent changes for reuse &amp; quality</span></div>
+        <div class="ref-item"><code>/debug</code> <span>Troubleshoot session by reading debug log</span></div>
+        <div class="ref-item"><code>/loop</code> <span>Run a prompt on a recurring interval</span></div>
+        <div class="ref-item"><code>/claude-api</code> <span>Load API reference for your language</span></div>
+        <hr class="ref-divider">
+        <h4 style="color:var(--accent-pink); margin-top:0.3rem;">Integrations &amp; Platform</h4>
+        <div class="ref-item"><code>/ide</code> <span>Manage IDE integrations &amp; status</span></div>
+        <div class="ref-item"><code>/desktop</code> <span>Continue session in Claude Desktop app</span></div>
+        <div class="ref-item"><code>/chrome</code> <span>Configure Claude in Chrome settings</span></div>
+        <div class="ref-item"><code>/install-github-app</code> <span>Set up Claude GitHub Actions</span></div>
+        <div class="ref-item"><code>/install-slack-app</code> <span>Install Claude Slack app via OAuth</span></div>
+        <hr class="ref-divider">
+        <h4 style="color:var(--text-muted); margin-top:0.3rem;">Utilities</h4>
+        <div class="ref-item"><code>/copy</code> <span>Copy last response or code block to clipboard</span></div>
+        <div class="ref-item"><code>/export</code> <span>Export conversation as plain text</span></div>
+        <div class="ref-item"><code>/vim</code> <span>Toggle Vim editing mode</span></div>
+        <div class="ref-item"><code>/feedback</code> <span>Submit feedback or bug reports</span></div>
+      </div>
+
+    </div>
+
+    <p style="margin-top:0.8rem; font-size:0.78rem; color:var(--text-muted); text-align:center;">
+      Type <code>/</code> inside Claude Code to browse all commands &bull; MCP servers can expose additional commands via <code>/mcp__&lt;server&gt;__&lt;prompt&gt;</code>
+    </p>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- SLIDE 13 — The Superpowers Framework                        -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <section class="slide" data-slide="12">
+    <div class="slide-number-badge">13 / 13</div>
+    <h2>The Superpowers Framework <span class="accent-line"></span></h2>
+    <p class="subtitle">An open-source methodology (<code>obra/superpowers</code>) that enforces strict engineering discipline instead of relying on ad-hoc LLM guessing.</p>
+
+    <div class="card-grid cols-2" style="margin-top:0.5rem;">
+      <div class="card" style="border-color: var(--accent-orange);">
+        <span class="card-icon">🏗️</span>
+        <h3 style="color:var(--accent-orange); font-size: 1.05rem;">The Methodology</h3>
+        <p>Superpowers turns Claude from a reactive assistant into a structured developer. It enforces a strict, non-negotiable process before any code is committed:</p>
+        <ul style="margin-top: 0.8rem; padding-left: 1.2rem;">
+          <li style="margin-bottom: 0.5rem;"><strong>Brainstorming:</strong> Socratic refinement of the spec. No code is written until the design is approved.</li>
+          <li style="margin-bottom: 0.5rem;"><strong>Writing Plans:</strong> Breaks work into bite-sized (2-5 min) tasks with exact file paths.</li>
+          <li style="margin-bottom: 0.5rem;"><strong>Test-Driven (TDD):</strong> Enforces RED-GREEN-REFACTOR. It will literally delete code written before tests exist.</li>
+          <li><strong>Systematic Debugging:</strong> A 4-phase root-cause analysis over guess-and-check.</li>
+        </ul>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column; justify-content:space-between; border-color: var(--accent-purple);">
+        <div>
+            <span class="card-icon">⚡</span>
+            <h3 style="color:var(--accent-purple); font-size: 1.05rem;">Why It Works</h3>
+            <p>Instead of hoping Claude gets it right in one massive prompt, Superpowers uses <strong style="color:var(--text-primary)">contextual triggers</strong> to gate progress. It utilizes subagents heavily to review spec compliance and code quality at every step.</p>
+        </div>
+
+        <div style="margin-top: 1rem;">
+            <h3 style="color:var(--text-primary); font-size: 0.85rem; margin-bottom: 0.4rem;">Installation in Claude Code</h3>
+            <div class="code-block" style="font-size: 0.72rem; padding: 0.8rem; margin: 0;">
+            <span class="comment"># Add the community marketplace</span><br>
+            <span class="prompt">&gt;</span> <span class="cmd">/plugin</span> marketplace add obra/superpowers-marketplace<br><br>
+            <span class="comment"># Install the framework</span><br>
+            <span class="prompt">&gt;</span> <span class="cmd">/plugin</span> install superpowers@superpowers-marketplace
+            </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="phase" style="margin-top:1.2rem; border-left: 3px solid var(--accent-cyan); background: rgba(34, 211, 238, 0.04); padding: 1rem 1.4rem;">
+      <span class="phase-label" style="background:rgba(34,211,238,0.15); color:var(--accent-cyan);">THE WORKFLOW</span>
+      <div class="phase-content" style="display:flex; align-items:center; height:100%;">
+        <p style="font-family: 'JetBrains Mono', monospace; font-size: 0.85rem;">
+          <span style="color:var(--text-muted);">01</span> <strong style="color:var(--text-primary);">Brainstorm</strong> <span style="color:var(--text-muted); margin:0 0.5rem;">→</span>
+          <span style="color:var(--text-muted);">02</span> <strong style="color:var(--text-primary);">Plan</strong> <span style="color:var(--text-muted); margin:0 0.5rem;">→</span>
+          <span style="color:var(--text-muted);">03</span> <strong style="color:var(--text-primary);">TDD Execution</strong> <span style="color:var(--text-muted); margin:0 0.5rem;">→</span>
+          <span style="color:var(--text-muted);">04</span> <strong style="color:var(--text-primary);">Subagent Review</strong>
+        </p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:1.2rem; padding: 1rem 1.4rem; background: rgba(251,191,36,0.04); border-color: var(--accent-yellow);">
+      <h3 style="color:var(--accent-yellow); margin-bottom: 0.3rem;">Bonus Skill: <code>/grill-me</code></h3>
+      <p style="font-size: 0.85rem; color: var(--text-secondary);">
+        Interview the user <strong style="color:var(--text-primary)">relentlessly</strong> about a plan or design until reaching shared understanding, resolving each branch of the decision tree. Say <code>"grill me"</code> after presenting a plan and Claude will stress-test every assumption, surface edge cases, and poke holes — before you write a single line of code.
+      </p>
+    </div>
+  </section>
+
+</div><!-- /deck -->
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- Navigation Bar                                              -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<nav class="nav-bar">
+  <button class="nav-btn" id="prevBtn" onclick="navigate(-1)" disabled>
+    ← Prev
+  </button>
+
+  <div style="display:flex; align-items:center; gap:1.2rem;">
+    <div class="nav-progress" id="navDots"></div>
+    <span class="nav-counter" id="navCounter">1 / 13</span> <!-- nav default -->
+  </div>
+
+  <button class="nav-btn" id="nextBtn" onclick="navigate(1)">
+    Next →
+  </button>
+</nav>
+
+<script>
+(function () {
+  const slides = document.querySelectorAll('.slide');
+  const totalSlides = slides.length;
+  let current = 0;
+
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const navCounter = document.getElementById('navCounter');
+  const navDots = document.getElementById('navDots');
+
+  // Build dots
+  for (let i = 0; i < totalSlides; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'nav-dot' + (i === 0 ? ' active' : '');
+    dot.addEventListener('click', () => goTo(i));
+    navDots.appendChild(dot);
+  }
+
+  function updateUI() {
+    const dots = navDots.querySelectorAll('.nav-dot');
+    dots.forEach((d, i) => d.classList.toggle('active', i === current));
+    navCounter.textContent = (current + 1) + ' / ' + totalSlides;
+    prevBtn.disabled = current === 0;
+    nextBtn.disabled = current === totalSlides - 1;
+  }
+
+  function goTo(index) {
+    if (index < 0 || index >= totalSlides || index === current) return;
+    const direction = index > current ? 1 : -1;
+
+    slides[current].classList.remove('active');
+    slides[current].classList.toggle('exit-left', direction === 1);
+
+    current = index;
+
+    // Reset incoming slide position
+    slides[current].classList.remove('exit-left');
+    slides[current].style.transform = direction === 1 ? 'translateX(60px)' : 'translateX(-60px)';
+    slides[current].offsetHeight; // force reflow
+    slides[current].style.transform = '';
+    slides[current].classList.add('active');
+
+    updateUI();
+  }
+
+  window.navigate = function (dir) {
+    goTo(current + dir);
+  };
+
+  // Keyboard navigation
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      navigate(1);
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      navigate(-1);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      goTo(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      goTo(totalSlides - 1);
+    }
+  });
+
+  // Touch swipe support
+  let touchStartX = 0;
+  let touchStartY = 0;
+  document.addEventListener('touchstart', function (e) {
+    touchStartX = e.changedTouches[0].screenX;
+    touchStartY = e.changedTouches[0].screenY;
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    const dx = e.changedTouches[0].screenX - touchStartX;
+    const dy = e.changedTouches[0].screenY - touchStartY;
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 50) {
+      navigate(dx < 0 ? 1 : -1);
+    }
+  }, { passive: true });
+
+  updateUI();
+})();
+</script>
+</body>
+</html>
